@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://static.tvmaze.com https://images.metahub.space https://live.metahub.space; connect-src 'self' https://api.tvmaze.com https://v3-cinemeta.strem.io https://query.wikidata.org; object-src 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#121416">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Watch Tracker">
+<title>Watch Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="liste" hidden>
+    <h1>Ma liste</h1>
+    <div class="filtres" id="filtres-liste"></div>
+    <div id="contenu-liste"></div>
+  </section>
+
+  <section id="recherche" hidden>
+    <h1>Recherche</h1>
+    <form id="form-recherche" role="search">
+      <input id="q" type="search" placeholder="Titre d’un film, d’une série, d’un animé" aria-label="Titre à chercher" autocomplete="off" enterkeyhint="search">
+    </form>
+    <div class="filtres" id="filtres-recherche"></div>
+    <p class="note" id="etat-recherche" role="status"></p>
+    <div class="grille" id="resultats"></div>
+    <button class="bouton large" id="plus" hidden>Voir plus</button>
+  </section>
+
+  <section id="fiche" hidden></section>
+
+  <section id="reglages" hidden>
+    <h1>Réglages</h1>
+    <h2>Sauvegarde</h2>
+    <p class="note">Ta liste est enregistrée uniquement sur cet appareil. Copie-la de temps en temps dans tes notes, ou pour la transférer sur un autre téléphone.</p>
+    <button class="bouton" id="copier">Copier ma sauvegarde</button>
+    <form id="form-import">
+      <textarea id="sauvegarde" rows="4" placeholder="Colle ici une sauvegarde" aria-label="Sauvegarde à restaurer" required></textarea>
+      <button class="bouton">Ajouter cette sauvegarde à ma liste</button>
+    </form>
+
+    <div id="installer">
+      <h2>Installer l’application</h2>
+      <p class="note">iPhone : ouvre cette page dans Safari, touche Partager, puis « Sur l’écran d’accueil ». Fais-le avant de remplir ta liste : l’appli installée a sa propre mémoire.</p>
+      <p class="note">Android : <a href="watch-tracker.apk">télécharge le fichier APK</a>, ouvre-le et accepte l’installation.</p>
+    </div>
+
+    <h2>À propos</h2>
+    <p class="note">Séries et animés : <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (licence CC BY-SA). Films : Cinemeta. Titres français : Wikidata.</p>
+  </section>
+</main>
+
+<div id="toast" role="status" hidden><span></span><button hidden>Annuler</button></div>
+
+<nav aria-label="Navigation principale">
+  <a href="#liste">Ma liste</a>
+  <a href="#recherche">Recherche</a>
+  <a href="#reglages">Réglages</a>
+</nav>
+<script type="module" src="app.js"></script>
+</body>
+</html>
