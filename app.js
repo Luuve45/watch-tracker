@@ -103,7 +103,7 @@ function dessinerListe() {
   const encours = parStatut('encours');
   const finis = parStatut('fini');
   const archive = h('details', { className: 'archive', open: archiveOuverte },
-    h('summary', {}, 'Archive', h('small', {}, `${finis.length} vu${finis.length > 1 ? 's' : ''} ou à jour`)), ...finis.map(ligne));
+    h('summary', {}, 'Vu', h('small', {}, `${finis.length} titre${finis.length > 1 ? 's' : ''}`)), ...finis.map(ligne));
   archive.ontoggle = () => { archiveOuverte = archive.open; };
   $('contenu-liste').replaceChildren(
     ...(attente ? [h('a', { className: 'bouton renvoi', href: '#avoir' }, 'À voir', h('small', {}, `${attente} titre${attente > 1 ? 's' : ''}`))] : []),
