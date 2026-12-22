@@ -81,3 +81,9 @@ nav a[aria-current] { color: var(--accent); font-weight: 600; box-shadow: inset 
 .logo { position: absolute; top: calc(var(--haut) + 6px); right: 54px; width: 84px; height: 56px; pointer-events: none; }
 .rouage { position: absolute; z-index: 1; top: calc(var(--haut) + 12px); right: 8px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--doux); }
 .rouage[aria-current] { color: var(--accent); }
+.archive { margin-top: 28px; }
+.archive summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 8px 16px; background: var(--surface); border: 1px solid var(--trait); border-radius: 10px; font-weight: 600; cursor: pointer; list-style: none; }
+.archive summary::-webkit-details-marker { display: none; }
+.archive summary small { margin-left: auto; color: var(--doux); font-weight: 400; }
+.archive summary::after { content: '+'; margin-left: 12px; font-size: 22px; line-height: 1; color: var(--doux); }
+.archive[open] summary::after { content: '−'; }

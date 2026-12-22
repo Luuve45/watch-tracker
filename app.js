@@ -92,6 +92,7 @@ async function basculerListe(type, id, ajouter) {
 /* ---------- Ma liste ---------- */
 
 let filtreListe = 'tout';
+let archiveOuverte = false;
 
 const parStatut = s => Object.values(items).filter(x => L.statut(x) === s && (filtreListe === 'tout' || x.cat === filtreListe)).sort((a, b) => b.ajout - a.ajout);
 const vide = texte => h('div', { className: 'vide' }, texte, h('br'), h('a', { className: 'bouton principal', href: '#recherche' }, 'Chercher un titre'));
@@ -99,13 +100,16 @@ const vide = texte => h('div', { className: 'vide' }, texte, h('br'), h('a', { c
 function dessinerListe() {
   filtres($('filtres-liste'), filtreListe, c => { filtreListe = c; dessinerListe(); });
   const attente = parStatut('avoir').length;
-  const blocs = [['encours', 'En cours'], ['fini', 'Vus et à jour']].flatMap(([s, nom]) => {
-    const g = parStatut(s);
-    return g.length ? [h('h2', {}, nom, h('small', {}, g.length)), ...g.map(ligne)] : [];
-  });
+  const encours = parStatut('encours');
+  const finis = parStatut('fini');
+  const archive = h('details', { className: 'archive', open: archiveOuverte },
+    h('summary', {}, 'Archive', h('small', {}, `${finis.length} vu${finis.length > 1 ? 's' : ''} ou à jour`)), ...finis.map(ligne));
+  archive.ontoggle = () => { archiveOuverte = archive.open; };
   $('contenu-liste').replaceChildren(
     ...(attente ? [h('a', { className: 'bouton renvoi', href: '#avoir' }, 'À voir', h('small', {}, `${attente} titre${attente > 1 ? 's' : ''}`))] : []),
-    ...(blocs.length ? blocs : [attente ? h('p', { className: 'vide' }, 'Rien de commencé pour l’instant.') : vide('Rien ici pour l’instant.')]));
+    ...(encours.length ? [h('h2', {}, 'En cours', h('small', {}, encours.length)), ...encours.map(ligne)]
+      : [attente || finis.length ? h('p', { className: 'vide' }, 'Rien en cours pour l’instant.') : vide('Rien ici pour l’instant.')]),
+    ...(finis.length ? [archive] : []));
 }
 
 function dessinerAVoir() {
