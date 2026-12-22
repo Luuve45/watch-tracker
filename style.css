@@ -78,4 +78,6 @@ nav a[aria-current] { color: var(--accent); font-weight: 600; box-shadow: inset 
 .renvoi { display: flex; align-items: center; justify-content: space-between; margin: 16px 0; font-weight: 600; }
 .renvoi small { color: var(--doux); font-weight: 400; }
 .valider { display: flex; align-items: center; gap: 10px; min-height: 48px; padding-left: 8px; cursor: pointer; }
-.logo { position: absolute; top: calc(var(--haut) + 6px); right: 8px; width: 84px; height: 56px; pointer-events: none; }
+.logo { position: absolute; top: calc(var(--haut) + 6px); right: 54px; width: 84px; height: 56px; pointer-events: none; }
+.rouage { position: absolute; z-index: 1; top: calc(var(--haut) + 12px); right: 8px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--doux); }
+.rouage[aria-current] { color: var(--accent); }

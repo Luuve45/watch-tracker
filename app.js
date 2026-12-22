@@ -345,7 +345,7 @@ function naviguer() {
   const fiche = nom === 'fiche' && L.idValide(type, id);
   ecran = fiche ? 'fiche' : ['avoir', 'recherche', 'reglages'].includes(nom) ? nom : 'liste';
   for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== ecran;
-  for (const a of document.querySelectorAll('nav a')) {
+  for (const a of document.querySelectorAll('nav a, .rouage')) {
     if (a.hash === '#' + ecran) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   if (fiche) ouvrirFiche(type, id);
