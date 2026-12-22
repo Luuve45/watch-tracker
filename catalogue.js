@@ -1,9 +1,9 @@
-// Catalogues gratuits et sans clé : TVmaze (séries, animés), Cinemeta (films), Wikidata (titres français).
+// Catalogues gratuits et sans clé : TVmaze (séries, animés), Cinemeta (films), et l'index embarqué titres.json.
+import { distance } from './index-titres.js';
 import { depuis2000, simplifier, trier } from './logic.js';
 
 const TV = 'https://api.tvmaze.com/';
 const FILMS = 'https://v3-cinemeta.strem.io/';
-const WIKI = 'https://query.wikidata.org/sparql';
 
 async function lire(url, ms = 12000) {
   let r;
@@ -28,54 +28,55 @@ export const film = x => ({
 
 export const garder = x => depuis2000(x.type === 'tv' ? x.debut : x.annee, x.type === 'tv' ? x.fin : undefined);
 
-/* Titres français. Séries et animés : fichier embarqué. Films : Wikidata, en confort seulement (sinon titre original). */
-let embarque;
-const francais = () => (embarque ??= lire('francais.json').then(f => ({
-  series: f.series,
-  animes: new Set(f.animes),
-  index: Object.entries(f.series).map(([id, titre]) => ({ id, titre, cle: simplifier(titre) })),
-})).catch(() => { embarque = null; return { series: {}, animes: new Set(), index: [] }; }));
+/* Index embarqué, interrogé dans ouvrier.js */
+let ouvrier;
+let numero = 0;
+const attentes = new Map();
+function demander(message) {
+  if (!ouvrier) {
+    ouvrier = new Worker('ouvrier.js', { type: 'module' });
+    ouvrier.onmessage = ({ data: { n, r } }) => { attentes.get(n)(r); attentes.delete(n); };
+    // Index illisible : la recherche en ligne continue de fonctionner seule.
+    ouvrier.onerror = () => { for (const ok of attentes.values()) ok(null); attentes.clear(); ouvrier = null; };
+  }
+  return new Promise(ok => { attentes.set(++numero, ok); ouvrier.postMessage({ n: numero, ...message }); });
+}
+export const prechauffer = () => { demander({ q: '' }); };
+const embarque = (type, id) => demander({ cle: `${type}/${id}` });
 
-const connus = new Map();
-export async function franciser(liste) {
-  const f = await francais();
-  const manque = [...new Set(liste.filter(x => x.type === 'movie').map(x => x.id))].filter(i => /^tt\d+$/.test(i) && !connus.has(i));
-  if (manque.length) {
-    const q = `SELECT ?i ?l WHERE { VALUES ?i { ${manque.map(i => `"${i}"`).join(' ')} } ?f wdt:P345 ?i; rdfs:label ?l. FILTER(LANG(?l) = "fr") }`;
-    try {
-      const r = await lire(`${WIKI}?format=json&query=${encodeURIComponent(q)}`, 5000);
-      for (const i of manque) connus.set(i, null);
-      for (const b of r.results.bindings) connus.set(b.i.value, b.l.value);
-    } catch { /* titres originaux */ }
-  }
-  for (const x of liste) {
-    x.titre = (x.type === 'tv' ? f.series[x.id] : connus.get(x.id)) || x.titre;
-    if (x.type === 'movie' && f.animes.has(x.id)) x.cat = 'animes';
-  }
-  return liste;
+// Titre français et catégorie viennent de l'index quand il connaît le titre.
+async function completer(x) {
+  const c = await embarque(x.type, x.id);
+  return c ? { ...x, titre: c.titre, original: c.original, cat: c.cat, annee: c.annee || x.annee } : x;
 }
 
-// TVmaze ignore beaucoup de titres français (« Esprits criminels ») : on les retrouve dans le fichier embarqué.
-async function seriesParTitreFrancais(q) {
-  const s = simplifier(q);
-  if (s.length < 2) return [];
-  return trier(q, (await francais()).index.filter(x => x.cle.includes(s))).map(x => x.id);
+// Le titre commence comme la recherche, à une ou deux fautes près.
+function proche(q, x) {
+  const s = simplifier(q).replaceAll(' ', '');
+  return [x.titre, x.original].some(t => distance(s, simplifier(t).replaceAll(' ', '').slice(0, s.length), 2) <= 2);
 }
 
-export async function chercher(q) {
+// L'index répond d'abord (fautes tolérées, hors ligne), puis les catalogues en ligne ajoutent ce qui lui manque.
+export async function chercher(q, afficher) {
   const e = encodeURIComponent(q);
-  const [tv, fr, films] = await Promise.allSettled([
-    lire(`${TV}search/shows?q=${e}`), seriesParTitreFrancais(q), lire(`${FILMS}catalog/movie/top/search=${e}.json`),
+  const reseau = Promise.allSettled([
+    lire(`${TV}search/shows?q=${e}`), lire(`${FILMS}catalog/movie/top/search=${e}.json`),
   ]);
-  if (tv.status === 'rejected' && films.status === 'rejected') throw tv.reason;
-  const series = (tv.value || []).map(x => serie(x.show));
-  const enPlus = (fr.value || []).filter(id => !series.some(s => s.id === id)).slice(0, 5);
-  for (const r of await Promise.allSettled(enPlus.map(id => lire(`${TV}shows/${id}`)))) if (r.value) series.push(serie(r.value));
-  const cine = (films.value?.metas || []).filter(x => /^tt\d+$/.test(x.id)).map(film);
-  const melange = [];
-  for (let i = 0; i < Math.max(series.length, cine.length); i++) melange.push(...[series[i], cine[i]].filter(Boolean));
+  const locaux = await demander({ q }) || [];
+  if (locaux.length) afficher(locaux);
+  const [tv, films] = await reseau;
+  if (!locaux.length && tv.status === 'rejected' && films.status === 'rejected') throw tv.reason;
+  const vus = new Set(locaux.map(x => `${x.type}/${x.id}`));
+  const enLigne = [
+    ...(tv.value || []).map(x => serie(x.show)),
+    ...(films.value?.metas || []).filter(x => /^tt\d+$/.test(x.id)).map(film),
+  ].filter(x => garder(x) && !vus.has(`${x.type}/${x.id}`));
+  const ajouts = await Promise.all(enLigne.map(completer));
+  // Titre sûr dans l'index : les ajouts vont à la fin. Sinon (titre japonais, surnom...) on alterne les deux sources.
+  const sur = locaux.length && proche(q, locaux[0]);
+  const melange = sur ? [...locaux, ...ajouts] : Array.from({ length: Math.max(locaux.length, ajouts.length) }, (_, i) => [locaux[i], ajouts[i]]).flat().filter(Boolean);
   return {
-    trouves: trier(q, await franciser(melange.filter(garder))),
+    trouves: trier(q, melange),
     partiel: tv.status === 'rejected' || films.status === 'rejected',
   };
 }
@@ -87,11 +88,13 @@ async function charger(type, id) {
   if (type === 'tv') {
     const x = await lire(`${TV}shows/${id}?embed=episodes`);
     const eps = x._embedded.episodes.map(e => ({ s: e.season, e: e.number, nom: e.name, date: e.airdate || null })).filter(e => e.e != null);
-    return (await franciser([{ ...serie(x), fini: x.status === 'Ended', eps }]))[0];
+    return completer({ ...serie(x), fini: x.status === 'Ended', eps });
   }
-  const { meta } = await lire(`${FILMS}meta/movie/${id}.json`);
-  if (!meta?.id) throw new Error('Ce film n’est pas dans le catalogue.');
-  return (await franciser([{ ...film(meta), duree: meta.runtime || '' }]))[0];
+  const [rep, connu] = await Promise.allSettled([lire(`${FILMS}meta/movie/${id}.json`), embarque(type, id)]);
+  const meta = rep.value?.meta;
+  if (meta?.id) return completer({ ...film(meta), duree: meta.runtime || '' });
+  if (connu.value) return connu.value; // film connu de l'index mais pas de Cinemeta, ou hors ligne
+  throw rep.reason || new Error('Ce film n’est pas dans le catalogue.');
 }
 
 const memo = new Map();

@@ -74,3 +74,7 @@ nav a[aria-current] { color: var(--accent); font-weight: 600; box-shadow: inset 
 #toast { position: fixed; left: 16px; right: 16px; bottom: calc(var(--bas) + 70px); max-width: 480px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; min-height: 48px; background: var(--texte); color: var(--fond); border-radius: 10px; }
 #toast button { background: none; border: 0; font-weight: 700; min-height: 40px; }
 .note a { text-decoration: underline; }
+.tuile .original { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.renvoi { display: flex; align-items: center; justify-content: space-between; margin: 16px 0; font-weight: 600; }
+.renvoi small { color: var(--doux); font-weight: 400; }
+.valider { display: flex; align-items: center; gap: 10px; min-height: 48px; padding-left: 8px; cursor: pointer; }

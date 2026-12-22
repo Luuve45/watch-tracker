@@ -83,7 +83,7 @@ async function basculerListe(type, id, ajouter) {
   const cle = `${type}/${id}`;
   if (ajouter) {
     const d = await C.details(type, id);
-    modifier(cle, creer(d, items[cle]), `Ajouté à ta liste : ${d.titre}`);
+    modifier(cle, creer(d, items[cle]), `Ajouté à « À voir » : ${d.titre}`);
   } else if (items[cle]) {
     modifier(cle, null, `Retiré de ta liste : ${items[cle].titre}`);
   }
@@ -93,14 +93,42 @@ async function basculerListe(type, id, ajouter) {
 
 let filtreListe = 'tout';
 
+const parStatut = s => Object.values(items).filter(x => L.statut(x) === s && (filtreListe === 'tout' || x.cat === filtreListe)).sort((a, b) => b.ajout - a.ajout);
+const vide = texte => h('div', { className: 'vide' }, texte, h('br'), h('a', { className: 'bouton principal', href: '#recherche' }, 'Chercher un titre'));
+
 function dessinerListe() {
   filtres($('filtres-liste'), filtreListe, c => { filtreListe = c; dessinerListe(); });
-  const tous = Object.values(items).filter(x => filtreListe === 'tout' || x.cat === filtreListe).sort((a, b) => b.ajout - a.ajout);
-  const groupes = [['encours', 'En cours'], ['avoir', 'À regarder'], ['fini', 'Vus et à jour']];
-  $('contenu-liste').replaceChildren(...(tous.length ? groupes.flatMap(([s, nom]) => {
-    const g = tous.filter(x => L.statut(x) === s);
+  const attente = parStatut('avoir').length;
+  const blocs = [['encours', 'En cours'], ['fini', 'Vus et à jour']].flatMap(([s, nom]) => {
+    const g = parStatut(s);
     return g.length ? [h('h2', {}, nom, h('small', {}, g.length)), ...g.map(ligne)] : [];
-  }) : [h('div', { className: 'vide' }, 'Rien ici pour l’instant.', h('br'), h('a', { className: 'bouton principal', href: '#recherche' }, 'Chercher un titre'))]));
+  });
+  $('contenu-liste').replaceChildren(
+    ...(attente ? [h('a', { className: 'bouton renvoi', href: '#avoir' }, 'À voir', h('small', {}, `${attente} titre${attente > 1 ? 's' : ''}`))] : []),
+    ...(blocs.length ? blocs : [attente ? h('p', { className: 'vide' }, 'Rien de commencé pour l’instant.') : vide('Rien ici pour l’instant.')]));
+}
+
+function dessinerAVoir() {
+  filtres($('filtres-avoir'), filtreListe, c => { filtreListe = c; dessinerAVoir(); });
+  const g = parStatut('avoir');
+  $('contenu-avoir').replaceChildren(...(g.length ? g.map(ligneAVoir) : [vide('Rien à voir pour l’instant.')]));
+}
+
+function ligneAVoir(x) {
+  const lien = `#fiche/${x.type}/${x.id}`;
+  const film = x.type === 'movie';
+  const vu = caseACocher(false, `${x.titre} : vu`, async () => {
+    if (film) return modifier(`movie/${x.id}`, { ...x, vu: true }, `Vu : ${x.titre}`);
+    const d = await C.details('tv', x.id);
+    const neuf = creer(d, x);
+    if (!neuf.total) throw new Error('Aucun épisode diffusé pour l’instant.');
+    modifier(`tv/${x.id}`, { ...neuf, vu: L.cocher(d, neuf.total - 1) }, `Vu en entier : ${x.titre}`);
+  });
+  return h('div', { className: 'ligne' },
+    h('a', { href: lien, tabIndex: -1, 'aria-hidden': true }, affiche(x)),
+    h('div', {}, h('a', { href: lien, className: 'titre' }, x.titre),
+      h('p', { className: 'note' }, [x.annee, film ? 'film' : `${x.total} épisodes`].filter(Boolean).join(', '))),
+    h('label', { className: 'valider' }, 'Vu', vu));
 }
 
 function ligne(x) {
@@ -160,12 +188,17 @@ async function lancerRecherche() {
   const etat = $('etat-recherche');
   R.q = $('q').value.trim();
   R.pret = true;
+  R.montres = PAGE;
   etat.textContent = 'Chargement…';
   let message = '';
   let trouves = [];
   try {
     if (R.q) {
-      const r = await C.chercher(R.q);
+      const r = await C.chercher(R.q, locaux => {
+        if (jeton !== R.jeton) return;
+        Object.assign(R, { trouves: locaux, montres: PAGE, message: '' });
+        dessinerResultats();
+      });
       trouves = r.trouves;
       if (r.partiel) message = 'Une partie du catalogue ne répond pas : la liste peut être incomplète.';
     } else {
@@ -174,7 +207,7 @@ async function lancerRecherche() {
     }
   } catch (e) { message = e.message; R.pret = false; }
   if (jeton !== R.jeton) return; // une recherche plus récente a pris la main
-  Object.assign(R, { trouves, montres: PAGE, message });
+  Object.assign(R, { trouves, message });
   dessinerResultats();
 }
 
@@ -189,6 +222,7 @@ function dessinerResultats() {
     h('a', { href: `#fiche/${x.type}/${x.id}` },
       affiche(x),
       h('div', { className: 'titre' }, x.titre),
+      x.original && L.simplifier(x.original) !== L.simplifier(x.titre) ? h('p', { className: 'note original' }, x.original) : null,
       h('p', { className: 'note' }, `${x.annee}, ${x.type === 'movie' ? 'film' : 'série'}`)),
     h('label', {}, caseACocher(!!items[`${x.type}/${x.id}`], `${x.titre} : dans ma liste`, v => basculerListe(x.type, x.id, v))))));
   $('plus').hidden = liste.length <= R.montres;
@@ -300,6 +334,7 @@ let ecran = '';
 
 function redessiner() {
   if (ecran === 'liste') dessinerListe();
+  if (ecran === 'avoir') dessinerAVoir();
   if (ecran === 'recherche') dessinerResultats();
   if (ecran === 'fiche') dessinerFiche();
 }
@@ -308,12 +343,13 @@ function naviguer() {
   if (ecran) defilement[ecran] = scrollY;
   const [nom, type, id] = location.hash.slice(1).split('/');
   const fiche = nom === 'fiche' && L.idValide(type, id);
-  ecran = fiche ? 'fiche' : ['recherche', 'reglages'].includes(nom) ? nom : 'liste';
+  ecran = fiche ? 'fiche' : ['avoir', 'recherche', 'reglages'].includes(nom) ? nom : 'liste';
   for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== ecran;
   for (const a of document.querySelectorAll('nav a')) {
     if (a.hash === '#' + ecran) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   if (fiche) ouvrirFiche(type, id);
+  if (ecran === 'recherche') C.prechauffer();
   if (ecran === 'recherche' && !R.pret) lancerRecherche();
   redessiner();
   scrollTo(0, fiche ? 0 : defilement[ecran] || 0);

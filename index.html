@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://static.tvmaze.com https://images.metahub.space https://live.metahub.space; connect-src 'self' https://api.tvmaze.com https://v3-cinemeta.strem.io https://query.wikidata.org; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://static.tvmaze.com https://images.metahub.space https://live.metahub.space; connect-src 'self' https://api.tvmaze.com https://v3-cinemeta.strem.io; object-src 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#121416">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,10 +23,17 @@
     <div id="contenu-liste"></div>
   </section>
 
+  <section id="avoir" hidden>
+    <h1>À voir</h1>
+    <p class="note">Coche « Vu » pour valider un titre. Pour une série, cela valide tous les épisodes : ouvre sa fiche pour cocher épisode par épisode.</p>
+    <div class="filtres" id="filtres-avoir"></div>
+    <div id="contenu-avoir"></div>
+  </section>
+
   <section id="recherche" hidden>
     <h1>Recherche</h1>
     <form id="form-recherche" role="search">
-      <input id="q" type="search" placeholder="Titre d’un film, d’une série, d’un animé" aria-label="Titre à chercher" autocomplete="off" enterkeyhint="search">
+      <input id="q" type="search" placeholder="Titre français ou anglais" aria-label="Titre à chercher" autocomplete="off" enterkeyhint="search">
     </form>
     <div class="filtres" id="filtres-recherche"></div>
     <p class="note" id="etat-recherche" role="status"></p>
@@ -61,6 +68,7 @@
 
 <nav aria-label="Navigation principale">
   <a href="#liste">Ma liste</a>
+  <a href="#avoir">À voir</a>
   <a href="#recherche">Recherche</a>
   <a href="#reglages">Réglages</a>
 </nav>

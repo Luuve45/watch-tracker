@@ -1,6 +1,6 @@
 // Ouvre l'appli même hors ligne : réseau d'abord, copie locale sinon.
 const CACHE = 'watch-tracker';
-const FICHIERS = ['./', 'style.css', 'app.js', 'logic.js', 'catalogue.js', 'populaires.json', 'francais.json', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const FICHIERS = ['./', 'style.css', 'app.js', 'logic.js', 'catalogue.js', 'populaires.json', 'index-titres.js', 'ouvrier.js', 'titres.json', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const URLS = FICHIERS.map(f => new URL(f, self.registration.scope).href);
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(URLS)).then(() => self.skipWaiting())));
