@@ -244,7 +244,7 @@ async function ouvrirFiche(type, id) {
     // Ouvre d'office la saison du prochain épisode à voir.
     if (type === 'tv' && d.eps.length) {
       const n = L.recaler(d, items[`tv/${id}`]?.vu)?.n || 0;
-      F.ouvertes = new Set([d.eps[Math.min(n, d.eps.length - 1)].s]);
+      F.ouvertes = new Set([L.saisonDe(d.eps[Math.min(n, d.eps.length - 1)])]);
     }
     dessinerFiche();
   } catch (e) {
@@ -262,7 +262,7 @@ function dessinerFiche() {
   const vu = tv ? L.recaler(d, x?.vu) : null;
   const corps = tv
     ? [h('p', { className: 'note' }, d.eps.length ? 'Cocher un épisode coche aussi tous les précédents.' : 'Aucun épisode connu pour l’instant.'),
-      ...[...new Set(d.eps.map(e => e.s))].map(s => blocSaison(s, vu?.n || 0, total))]
+      ...[...new Set(d.eps.map(L.saisonDe))].map(s => blocSaison(s, vu?.n || 0, total))]
     : [h('label', { className: 'case' },
       caseACocher(!!x?.vu, 'Film vu', async v => modifier(cle, { ...creer(d, x), vu: v }, v ? 'Film vu' : 'Film marqué non vu')),
       h('span', {}, 'Film vu'))];
@@ -285,7 +285,7 @@ function poserVu(vu) {
 
 function blocSaison(s, nVus, total) {
   const { d } = F;
-  const rangs = d.eps.flatMap((e, i) => (e.s === s ? [i] : []));
+  const rangs = d.eps.flatMap((e, i) => (L.saisonDe(e) === s ? [i] : []));
   const [premier, dernier] = [rangs[0], rangs.at(-1)];
   const ouverte = F.ouvertes.has(s);
   const vus = Math.max(0, Math.min(nVus, dernier + 1) - premier);
@@ -298,12 +298,12 @@ function blocSaison(s, nVus, total) {
     ouverte ? h('div', { className: 'episodes' }, ...rangs.map(i => {
       const e = d.eps[i];
       const sorti = i < total;
-      const num = L.parAnnee(s) ? i + 1 : e.e;
+      const num = e.nu ?? (L.parAnnee(s) ? i + 1 : e.e);
       const c = caseACocher(i < nVus, `${nom}, épisode ${num} vu`, async v => poserVu(v ? L.cocher(d, i) : L.decocher(d, i)));
       c.disabled = !sorti;
       return h('label', { className: sorti ? 'case' : 'case avenir' }, c,
         h('span', {}, `${num}. ${e.nom || 'Épisode ' + num}`,
-          e.date ? h('small', {}, (sorti ? '' : 'À venir, ') + new Date(e.date + 'T12:00').toLocaleDateString('fr-FR')) : null));
+          e.date || e.nu ? h('small', {}, (e.nu ? `Épisode ${i + 1}${e.date ? ', ' : ''}` : '') + (!e.date ? '' : (sorti ? '' : 'À venir, ') + new Date(e.date + 'T12:00').toLocaleDateString('fr-FR'))) : null));
     })) : null);
 }
 

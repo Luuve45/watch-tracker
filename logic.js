@@ -13,7 +13,9 @@ export function totalDiffuse(d, jour = aujourdhui()) {
 }
 
 // La progression est UNE position : tout ce qui précède est vu. n = nombre d'épisodes vus.
-export const cocher = (d, i) => ({ s: d.eps[i].s, e: d.eps[i].e, n: i + 1 });
+// sa et nu (vraie saison, numéro dans la saison) ne servent qu'à l'affichage : voir rangerParSaison.
+const affichage = ep => (ep.sa ? { sa: ep.sa, nu: ep.nu } : {});
+export const cocher = (d, i) => ({ s: d.eps[i].s, e: d.eps[i].e, n: i + 1, ...affichage(d.eps[i]) });
 
 // Décocher l'épisode i ramène juste avant lui.
 export const decocher = (d, i) => (i > 0 ? cocher(d, i - 1) : null);
@@ -22,7 +24,29 @@ export const decocher = (d, i) => (i > 0 ? cocher(d, i - 1) : null);
 export function recaler(d, vu) {
   if (!vu) return null;
   const i = d.eps.findLastIndex(x => x.s < vu.s || (x.s === vu.s && x.e <= vu.e));
-  return i < 0 ? vu : { ...vu, n: i + 1 };
+  return i < 0 ? vu : { s: vu.s, e: vu.e, n: i + 1, ...affichage(d.eps[i]) };
+}
+
+// TVmaze range certaines longues séries par année (One Piece). Les vraies saisons viennent d'une autre source,
+// reportées par date de diffusion. Au moindre doute, on garde les années.
+export function rangerParSaison(eps, autres) {
+  const ref = autres.filter(x => x.season > 0 && x.season < 1900 && x.released);
+  if (!eps.some(x => parAnnee(x.s)) || ref.length < eps.length * 0.8) return eps;
+  const debuts = new Map();
+  for (const x of ref) {
+    const j = x.released.slice(0, 10);
+    if (!(debuts.get(x.season) <= j)) debuts.set(x.season, j);
+  }
+  const saisons = [...debuts].sort((a, b) => a[0] - b[0]);
+  if (saisons.some((x, i) => i && x[1] <= saisons[i - 1][1])) return eps;
+  let k = 0;
+  let nu = 0;
+  return eps.map(ep => {
+    // un jour de marge : les deux sources n'ont pas le même fuseau horaire
+    const jour = ep.date && new Date(Date.parse(ep.date) + 86400000).toISOString().slice(0, 10);
+    while (jour && k + 1 < saisons.length && saisons[k + 1][1] <= jour) { k++; nu = 0; }
+    return { ...ep, sa: saisons[k][0], nu: ++nu };
+  });
 }
 
 export function statut(item) {
@@ -33,10 +57,12 @@ export function statut(item) {
 
 // Certaines séries très longues (One Piece) sont rangées par année et non par saison.
 export const parAnnee = s => s > 1900;
+export const saisonDe = ep => ep.sa ?? ep.s;
 export const nomSaison = s => (parAnnee(s) ? `Année ${s}` : `Saison ${s}`);
 
 export function position(vu) {
   if (!vu) return 'Pas commencé';
+  if (vu.sa) return `Vu jusqu’à S${vu.sa} É${vu.nu} (épisode ${vu.n})`;
   return parAnnee(vu.s) ? `Vu jusqu’à l’épisode ${vu.n}` : `Vu jusqu’à S${vu.s} É${vu.e}`;
 }
 

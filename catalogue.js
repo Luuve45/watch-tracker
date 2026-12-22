@@ -1,6 +1,6 @@
 // Catalogues gratuits et sans clé : TVmaze (séries, animés), Cinemeta (films), et l'index embarqué titres.json.
 import { distance } from './index-titres.js';
-import { depuis2000, simplifier, trier } from './logic.js';
+import { depuis2000, parAnnee, rangerParSaison, simplifier, trier } from './logic.js';
 
 const TV = 'https://api.tvmaze.com/';
 const FILMS = 'https://v3-cinemeta.strem.io/';
@@ -87,7 +87,12 @@ export const populaires = () => (liste ??= lire('populaires.json').catch(e => { 
 async function charger(type, id) {
   if (type === 'tv') {
     const x = await lire(`${TV}shows/${id}?embed=episodes`);
-    const eps = x._embedded.episodes.map(e => ({ s: e.season, e: e.number, nom: e.name, date: e.airdate || null })).filter(e => e.e != null);
+    let eps = x._embedded.episodes.map(e => ({ s: e.season, e: e.number, nom: e.name, date: e.airdate || null })).filter(e => e.e != null);
+    const imdb = x.externals?.imdb;
+    if (/^tt\d+$/.test(imdb) && eps.some(e => parAnnee(e.s))) {
+      const r = await lire(`${FILMS}meta/series/${imdb}.json`).catch(() => null);
+      eps = rangerParSaison(eps, r?.meta?.videos || []);
+    }
     return completer({ ...serie(x), fini: x.status === 'Ended', eps });
   }
   const [rep, connu] = await Promise.allSettled([lire(`${FILMS}meta/movie/${id}.json`), embarque(type, id)]);
