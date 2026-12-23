@@ -185,6 +185,8 @@ async function rafraichir() {
 /* ---------- Recherche ---------- */
 
 const PAGE = 60;
+const PAGE_RECHERCHE = 18; // recherche : les meilleurs d'abord, le reste derrière « Voir plus »
+const debut = () => (R.q ? PAGE_RECHERCHE : PAGE);
 const R = { q: '', cat: 'tout', trouves: [], montres: PAGE, jeton: 0, pret: false };
 
 async function lancerRecherche() {
@@ -192,7 +194,7 @@ async function lancerRecherche() {
   const etat = $('etat-recherche');
   R.q = $('q').value.trim();
   R.pret = true;
-  R.montres = PAGE;
+  R.montres = debut();
   etat.textContent = 'Chargement…';
   let message = '';
   let trouves = [];
@@ -200,7 +202,7 @@ async function lancerRecherche() {
     if (R.q) {
       const r = await C.chercher(R.q, locaux => {
         if (jeton !== R.jeton) return;
-        Object.assign(R, { trouves: locaux, montres: PAGE, message: '' });
+        Object.assign(R, { trouves: locaux, message: '' });
         dessinerResultats();
       });
       trouves = r.trouves;
@@ -216,7 +218,7 @@ async function lancerRecherche() {
 }
 
 function dessinerResultats() {
-  filtres($('filtres-recherche'), R.cat, c => { R.cat = c; R.montres = PAGE; dessinerResultats(); });
+  filtres($('filtres-recherche'), R.cat, c => { R.cat = c; R.montres = debut(); dessinerResultats(); });
   if (R.message === undefined) return; // premier chargement en cours
   const liste = R.trouves.filter(x => R.cat === 'tout' || x.cat === R.cat);
   $('etat-recherche').textContent = R.message || (liste.length ? '' : R.trouves.length

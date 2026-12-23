@@ -1,5 +1,5 @@
 // Recherche dans l'index embarqué : titres français et anglais, fautes de frappe tolérées.
-import { simplifier } from './logic.js';
+import { contientTout, rang, sansArticle, simplifier } from './logic.js';
 
 // Distance de frappe : lettre ajoutée, oubliée, changée ou deux lettres inversées. Renvoie max + 1 si trop loin.
 export function distance(a, b, max) {
@@ -51,6 +51,7 @@ export function construire({ films, series }) {
   function chercher(q, max = 60) {
     const s = simplifier(q);
     if (s.length < 2) return [];
+    const court = sansArticle(s);
     const demande = [...new Set(s.split(' '))];
     const manquePermis = demande.length >= 3 ? 1 : 0;
     const points = new Map(); // titre -> [mots trouvés, coût]
@@ -80,7 +81,8 @@ export function construire({ films, series }) {
       if (manque > manquePermis) continue;
       const t = cles[k];
       const enTrop = Math.max(0, t.split(' ').length - demande.length);
-      noter(k, t === s ? -3 : cout + manque * 2 + Math.min(enTrop, 6) * 0.15 - (t.startsWith(s) ? 1 : 0));
+      const nu = sansArticle(t);
+      noter(k, t === s ? -3 : nu === court ? -2.7 : cout + manque * 2 + Math.min(enTrop, 6) * 0.15 - (nu.startsWith(court) ? 1 : 0));
     }
     // Mots collés ou mal coupés : « breakingbad », « spider man ».
     const colle = s.replaceAll(' ', '');
@@ -94,7 +96,9 @@ export function construire({ films, series }) {
         else if (loin) { const d = distance(colle, c, tol); if (d <= tol) noter(k, d * 0.4 - 0.5); }
       });
     }
-    return [...notes].sort((a, b) => a[1] - b[1]).slice(0, max).map(([n]) => fiches[n].faire(fiches[n].f));
+    const tous = [...notes].sort((a, b) => a[1] - b[1]).slice(0, max * 5).map(([n]) => fiches[n].faire(fiches[n].f));
+    // Le titre tapé existe tel quel : inutile de proposer des titres qui lui ressemblent à une faute près.
+    return (tous.some(x => rang(q, x) === 0) ? tous.filter(x => rang(q, x) === 0 || contientTout(q, x)) : tous).slice(0, max);
   }
   const trouver = cle => { const x = fiches[parId.get(cle)]; return x ? x.faire(x.f) : null; };
   return { chercher, trouver };

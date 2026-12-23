@@ -1,6 +1,6 @@
 // Catalogues gratuits et sans clé : TVmaze (séries, animés), Cinemeta (films), et l'index embarqué titres.json.
 import { distance } from './index-titres.js';
-import { depuis2000, parAnnee, rangerParSaison, simplifier, trier } from './logic.js';
+import { contientTout, depuis2000, parAnnee, rang, rangerParSaison, simplifier, trier } from './logic.js';
 
 const TV = 'https://api.tvmaze.com/';
 const FILMS = 'https://v3-cinemeta.strem.io/';
@@ -71,7 +71,8 @@ export async function chercher(q, afficher) {
     ...(tv.value || []).map(x => serie(x.show)),
     ...(films.value?.metas || []).filter(x => /^tt\d+$/.test(x.id)).map(film),
   ].filter(x => garder(x) && !vus.has(`${x.type}/${x.id}`));
-  const ajouts = await Promise.all(enLigne.map(completer));
+  const exact = locaux.some(x => rang(q, x) === 0);
+  const ajouts = (await Promise.all(enLigne.map(completer))).filter(x => !exact || contientTout(q, x));
   // Titre sûr dans l'index : les ajouts vont à la fin. Sinon (titre japonais, surnom...) on alterne les deux sources.
   const sur = locaux.length && proche(q, locaux[0]);
   const melange = sur ? [...locaux, ...ajouts] : Array.from({ length: Math.max(locaux.length, ajouts.length) }, (_, i) => [locaux[i], ajouts[i]]).flat().filter(Boolean);

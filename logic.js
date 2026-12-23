@@ -68,14 +68,20 @@ export function position(vu) {
 
 export const simplifier = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-// Titres exacts d'abord, puis ceux qui commencent pareil ; sinon l'ordre du catalogue.
-export function trier(q, liste) {
-  const s = simplifier(q);
-  const rang = x => {
-    const noms = [x.titre, x.original || ''].map(simplifier);
-    return noms.includes(s) ? 0 : noms.some(n => n.startsWith(s)) ? 1 : 2;
-  };
-  return liste.map(x => [rang(x), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+// « closer » doit trouver « The Closer » : l'article du début ne compte pas.
+export const sansArticle = s => s.replace(/^(the|a|an|le|la|les|l|un|une) (?=.)/, '');
+
+// 0 : titre exact, 1 : commence pareil, 2 : le reste.
+export function rang(q, x) {
+  const s = sansArticle(simplifier(q));
+  const noms = [x.titre, x.original || ''].map(t => sansArticle(simplifier(t)));
+  return noms.includes(s) ? 0 : noms.some(n => n.startsWith(s)) ? 1 : 2;
+}
+export const trier = (q, liste) => liste.map(x => [rang(q, x), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+
+export function contientTout(q, x) {
+  const mots = `${simplifier(x.titre)} ${simplifier(x.original || '')}`.split(' ');
+  return simplifier(q).split(' ').every(m => mots.some(n => n.startsWith(m)));
 }
 
 const AFFICHE = /^https:\/\/(static\.tvmaze\.com|images\.metahub\.space)\/[\w./-]+$/;
